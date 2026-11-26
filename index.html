@@ -3,11 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Astro-Lite 移動螢幕原型 v2</title>
+  <title>Astro-Lite 移動螢幕原型 v2.1</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <style>
-    /* 動態眼睛動畫 */
     @keyframes blink {
       0%, 92%, 100% { transform: scaleY(1); }
       96% { transform: scaleY(0.08); }
@@ -16,9 +15,7 @@
       0%, 100% { transform: scale(1); opacity: 0.9; }
       50% { transform: scale(1.08); opacity: 1; }
     }
-    .eye-idle {
-      animation: blink 4.2s infinite ease-in-out;
-    }
+    .eye-idle { animation: blink 4.2s infinite ease-in-out; }
     .eye-listening {
       animation: pulseRing 1.2s infinite ease-in-out;
       box-shadow: 0 0 35px rgba(14, 165, 233, 0.75);
@@ -32,10 +29,9 @@
 </head>
 <body class="bg-sky-50 text-slate-800 min-h-screen flex flex-col select-none">
 
-  <!-- 頂部狀態與模式切換列 -->
   <header class="bg-white/90 backdrop-blur border-b border-sky-100 px-4 py-3 flex flex-wrap items-center justify-between gap-2 shadow-sm">
     <div class="flex items-center gap-2">
-      <span class="inline-block w-3 h-3 rounded-full bg-emerald-500" id="statusDot"></span>
+      <span class="inline-block w-3 h-3 rounded-full bg-amber-400" id="statusDot"></span>
       <h1 class="font-bold text-lg text-sky-900">Astro-Lite 移動螢幕</h1>
     </div>
     <div class="flex gap-2">
@@ -50,25 +46,27 @@
     </div>
   </header>
 
-  <!-- ==================== 模式一：機器人螢幕端 (放在移動底盤的 Android 手機) ==================== -->
+  <!-- 模式一：機器人螢幕端 -->
   <main id="robotView" class="flex-1 flex flex-col items-center justify-between p-4 relative overflow-hidden">
-    <!-- 連線資訊條 -->
     <div class="w-full max-w-xl bg-white rounded-2xl p-3 shadow-sm border border-sky-100 flex flex-wrap items-center justify-between gap-2 z-10">
-      <div class="text-sm">
+      <div class="text-sm flex items-center gap-1.5 flex-wrap">
         <span class="text-slate-500">本機配對 ID：</span>
-        <code id="myPeerId" class="font-mono font-bold text-sky-700 bg-sky-50 px-2 py-0.5 rounded">初始化中...</code>
+        <code id="myPeerId" class="font-mono font-bold text-sky-700 bg-sky-50 px-2 py-0.5 rounded">連線伺服器中...</code>
       </div>
       <div class="flex items-center gap-2">
+        <button onclick="initPeerOnly()" class="text-xs bg-amber-100 hover:bg-amber-200 text-amber-900 px-2.5 py-1 rounded-md font-medium">
+          重新取得 ID
+        </button>
         <button onclick="copyPeerId()" class="text-xs bg-sky-100 hover:bg-sky-200 text-sky-800 px-2.5 py-1 rounded-md font-medium">
           複製 ID
         </button>
         <button onclick="toggleFullScreen()" class="text-xs bg-emerald-100 hover:bg-emerald-200 text-emerald-800 px-2.5 py-1 rounded-md font-medium">
-          全螢幕臉部模式
+          全螢幕
         </button>
       </div>
     </div>
 
-    <!-- 擬人化動態雙眼顯示區 (晴空綠意明亮主題) -->
+    <!-- 動態雙眼區 -->
     <div id="faceStage" class="flex-1 w-full max-w-2xl my-4 rounded-3xl bg-gradient-to-b from-sky-100 via-white to-emerald-50 border-2 border-sky-200 shadow-inner flex flex-col items-center justify-center relative">
       <div class="flex items-center justify-center gap-12 sm:gap-20 transition-transform duration-200" id="eyesContainer">
         <div id="leftEye" class="w-24 h-24 sm:w-32 sm:h-32 rounded-full bg-sky-500 eye-idle transition-all duration-300 flex items-center justify-center">
@@ -79,19 +77,296 @@
         </div>
       </div>
 
-      <!-- 狀態字幕與語音回饋 -->
       <div class="mt-8 text-center px-4">
         <p id="robotEmotionLabel" class="text-sky-800 font-semibold text-base tracking-wide">狀態：待機巡邏中 (Idle)</p>
         <p id="robotCommandEcho" class="text-emerald-700 text-sm mt-1 min-h-[20px]"></p>
       </div>
 
-      <!-- 本地前鏡頭預覽小視窗 -->
       <video id="localVideo" autoplay muted playsinline
         class="w-28 h-20 object-cover rounded-xl border-2 border-white shadow-md absolute bottom-3 right-3 bg-slate-200"></video>
     </div>
 
-    <!-- 本機測試與 ESP32 預留設定列 -->
     <div class="w-full max-w-xl bg-white rounded-2xl p-3 shadow-sm border border-sky-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
       <div class="flex items-center gap-1.5">
         <span>本地表情預覽：</span>
-        <button onclick="setEmotion('idle
+        <button onclick="setEmotion('idle')" class="px-2 py-1 rounded bg-sky-100 text-sky-800">待機</button>
+        <button onclick="setEmotion('listening')" class="px-2 py-1 rounded bg-emerald-100 text-emerald-800">傾聽</button>
+        <button onclick="setEmotion('alert')" class="px-2 py-1 rounded bg-amber-100 text-amber-800">警戒</button>
+      </div>
+      <div class="flex items-center gap-1">
+        <span>ESP32 WS：</span>
+        <input id="esp32Url" type="text" placeholder="ws://192.168.4.1:81"
+          class="border border-slate-200 rounded px-2 py-1 w-36 text-xs" />
+        <button onclick="connectEsp32()" class="px-2 py-1 rounded bg-slate-700 text-white">連接</button>
+      </div>
+    </div>
+  </main>
+
+  <!-- 模式二：遠端控制台 -->
+  <main id="controllerView" class="hidden flex-1 flex-col items-center p-4 gap-4 max-w-4xl mx-auto w-full">
+    <div class="w-full bg-white rounded-2xl p-4 shadow-sm border border-emerald-100 flex flex-wrap items-center gap-2">
+      <label class="text-sm font-semibold text-slate-700">輸入機器人手機 ID：</label>
+      <input id="targetPeerId" type="text" placeholder="貼上機器人端顯示的 ID"
+        class="flex-1 min-w-[200px] border border-slate-300 rounded-lg px-3 py-1.5 text-sm font-mono focus:outline-none focus:border-sky-500" />
+      <button onclick="connectToRobot()"
+        class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-4 py-1.5 rounded-lg text-sm shadow-sm transition">
+        建立 WebRTC 連線
+      </button>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 w-full flex-1">
+      <div class="md:col-span-2 bg-white rounded-2xl p-3 shadow-sm border border-sky-100 flex flex-col">
+        <div class="flex justify-between items-center mb-2">
+          <span class="text-sm font-bold text-sky-900">📹 機器人第一人稱即時畫面</span>
+          <span id="connState" class="text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">尚未連線</span>
+        </div>
+        <div class="relative flex-1 min-h-[260px] bg-slate-100 rounded-xl overflow-hidden flex items-center justify-center">
+          <video id="remoteVideo" autoplay muted playsinline class="w-full h-full object-cover"></video>
+          <span id="videoPlaceholder" class="text-slate-400 text-sm absolute">連線後將顯示手機鏡頭畫面</span>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-sky-100 flex flex-col justify-between gap-4">
+        <div>
+          <p class="text-sm font-bold text-slate-700 mb-3 text-center">🕹️ 底盤移動控制 (支援鍵盤 WASD)</p>
+          <div class="grid grid-cols-3 gap-2 max-w-[210px] mx-auto">
+            <div></div>
+            <button onmousedown="sendMove('FORWARD')" onmouseup="sendMove('STOP')" ontouchstart="sendMove('FORWARD')" ontouchend="sendMove('STOP')"
+              class="h-14 rounded-xl bg-sky-500 active:bg-sky-700 text-white font-bold text-lg shadow">▲</button>
+            <div></div>
+            <button onmousedown="sendMove('LEFT')" onmouseup="sendMove('STOP')" ontouchstart="sendMove('LEFT')" ontouchend="sendMove('STOP')"
+              class="h-14 rounded-xl bg-sky-500 active:bg-sky-700 text-white font-bold text-lg shadow">◀</button>
+            <button onclick="sendMove('STOP')"
+              class="h-14 rounded-xl bg-rose-500 active:bg-rose-700 text-white font-bold text-xs shadow">STOP</button>
+            <button onmousedown="sendMove('RIGHT')" onmouseup="sendMove('STOP')" ontouchstart="sendMove('RIGHT')" ontouchend="sendMove('STOP')"
+              class="h-14 rounded-xl bg-sky-500 active:bg-sky-700 text-white font-bold text-lg shadow">▶</button>
+            <div></div>
+            <button onmousedown="sendMove('BACKWARD')" onmouseup="sendMove('STOP')" ontouchstart="sendMove('BACKWARD')" ontouchend="sendMove('STOP')"
+              class="h-14 rounded-xl bg-sky-500 active:bg-sky-700 text-white font-bold text-lg shadow">▼</button>
+            <div></div>
+          </div>
+        </div>
+
+        <div>
+          <p class="text-xs font-bold text-slate-600 mb-2">😊 切換螢幕表情狀態</p>
+          <div class="grid grid-cols-3 gap-1.5 text-xs">
+            <button onclick="sendCommand({type:'EMOTION', value:'idle'})" class="py-2 rounded-lg bg-sky-100 hover:bg-sky-200 text-sky-900 font-semibold">待機</button>
+            <button onclick="sendCommand({type:'EMOTION', value:'listening'})" class="py-2 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-900 font-semibold">傾聽</button>
+            <button onclick="sendCommand({type:'EMOTION', value:'alert'})" class="py-2 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 font-semibold">警戒</button>
+          </div>
+        </div>
+
+        <div>
+          <p class="text-xs font-bold text-slate-600 mb-1.5">🔊 遠端發聲廣播</p>
+          <div class="flex gap-1.5">
+            <input id="ttsInput" type="text" placeholder="輸入要讓機器人說的話..."
+              class="flex-1 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs" />
+            <button onclick="sendSpeak()" class="bg-sky-600 text-white px-3 py-1.5 rounded-lg text-xs font-semibold">發送</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    let peer = null;
+    let dataConn = null;
+    let localStream = null;
+    let esp32Socket = null;
+    let currentMode = 'robot';
+
+    // 獨立初始化相機（不阻塞 PeerJS 配對連線）
+    async function initCamera() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        document.getElementById('robotCommandEcho').textContent = '⚠️ 目前環境不支援相機（請確認使用 HTTPS 網址）';
+        return;
+      }
+      try {
+        localStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
+          audio: false
+        });
+        document.getElementById('localVideo').srcObject = localStream;
+      } catch (err) {
+        document.getElementById('robotCommandEcho').textContent = '⚠️ 相機權限未開啟：' + err.name;
+      }
+    }
+
+    // 獨立初始化 PeerJS（含錯誤回報與自動重試）
+    function initPeerOnly() {
+      const idEl = document.getElementById('myPeerId');
+      const dotEl = document.getElementById('statusDot');
+      idEl.textContent = '連線伺服器中...';
+      dotEl.className = 'inline-block w-3 h-3 rounded-full bg-amber-400';
+
+      if (typeof Peer === 'undefined') {
+        idEl.textContent = '錯誤：PeerJS 腳本載入失敗（請檢查網路或廣告阻擋器）';
+        dotEl.className = 'inline-block w-3 h-3 rounded-full bg-rose-500';
+        return;
+      }
+
+      if (peer) {
+        try { peer.destroy(); } catch (e) {}
+      }
+
+      const shortId = 'astro-' + Math.random().toString(36).substring(2, 6);
+      peer = new Peer(shortId, {
+        debug: 1,
+        config: {
+          iceServers: [
+            { urls: 'stun:stun.l.google.com:19302' },
+            { urls: 'stun:stun1.l.google.com:19302' }
+          ]
+        }
+      });
+
+      peer.on('open', (id) => {
+        idEl.textContent = id;
+        dotEl.className = 'inline-block w-3 h-3 rounded-full bg-emerald-500';
+      });
+
+      peer.on('error', (err) => {
+        idEl.textContent = '連線異常 (' + err.type + ')，請點右側重新取得';
+        dotEl.className = 'inline-block w-3 h-3 rounded-full bg-rose-500';
+      });
+
+      peer.on('connection', (conn) => {
+        dataConn = conn;
+        conn.on('data', (payload) => handleIncomingCommand(payload));
+        if (localStream) {
+          peer.call(conn.peer, localStream);
+        }
+      });
+
+      peer.on('call', (call) => {
+        call.answer();
+        call.on('stream', (remoteStream) => {
+          const videoEl = document.getElementById('remoteVideo');
+          videoEl.srcObject = remoteStream;
+          videoEl.play().catch(() => {});
+          document.getElementById('videoPlaceholder').classList.add('hidden');
+          document.getElementById('connState').textContent = '已連線 (影像串流中)';
+        });
+      });
+    }
+
+    function handleIncomingCommand(payload) {
+      const echo = document.getElementById('robotCommandEcho');
+      if (payload.type === 'EMOTION') {
+        setEmotion(payload.value);
+      } else if (payload.type === 'MOVE') {
+        echo.textContent = `執行移動指令：${payload.value}`;
+        shiftEyesByDirection(payload.value);
+        if (esp32Socket && esp32Socket.readyState === WebSocket.OPEN) {
+          esp32Socket.send(payload.value);
+        }
+      } else if (payload.type === 'SPEAK') {
+        echo.textContent = `「${payload.value}」`;
+        setEmotion('listening');
+        const utter = new SpeechSynthesisUtterance(payload.value);
+        utter.lang = 'zh-TW';
+        utter.onend = () => setEmotion('idle');
+        speechSynthesis.speak(utter);
+      }
+    }
+
+    function setEmotion(state) {
+      const left = document.getElementById('leftEye');
+      const right = document.getElementById('rightEye');
+      const label = document.getElementById('robotEmotionLabel');
+
+      [left, right].forEach(el => {
+        el.className = 'w-24 h-24 sm:w-32 sm:h-32 rounded-full bg-sky-500 transition-all duration-300 flex items-center justify-center';
+        if (state === 'idle') el.classList.add('eye-idle');
+        if (state === 'listening') el.classList.add('eye-listening', 'bg-emerald-500');
+        if (state === 'alert') el.classList.add('eye-alert');
+      });
+
+      const mapText = {
+        idle: '狀態：待機巡邏中 (Idle)',
+        listening: '狀態：語音互動 / 傾聽中 (Listening)',
+        alert: '狀態：環境警戒偵測 (Alert)'
+      };
+      label.textContent = mapText[state] || '';
+    }
+
+    function shiftEyesByDirection(dir) {
+      const box = document.getElementById('eyesContainer');
+      const offsets = {
+        FORWARD: 'translate(0px, -14px)',
+        BACKWARD: 'translate(0px, 14px)',
+        LEFT: 'translate(-24px, 0px)',
+        RIGHT: 'translate(24px, 0px)',
+        STOP: 'translate(0px, 0px)'
+      };
+      box.style.transform = offsets[dir] || 'translate(0px, 0px)';
+    }
+
+    function connectToRobot() {
+      const targetId = document.getElementById('targetPeerId').value.trim();
+      if (!targetId) return alert('請先輸入機器人手機上的配對 ID');
+
+      document.getElementById('connState').textContent = '連線中...';
+      dataConn = peer.connect(targetId);
+      dataConn.on('open', () => {
+        document.getElementById('connState').textContent = '已連線 (等待影像推流)';
+        document.getElementById('connState').className = 'text-xs px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold';
+      });
+    }
+
+    function sendCommand(obj) {
+      if (dataConn && dataConn.open) dataConn.send(obj);
+    }
+
+    function sendMove(dir) { sendCommand({ type: 'MOVE', value: dir }); }
+
+    function sendSpeak() {
+      const input = document.getElementById('ttsInput');
+      if (!input.value.trim()) return;
+      sendCommand({ type: 'SPEAK', value: input.value.trim() });
+      input.value = '';
+    }
+
+    function connectEsp32() {
+      const url = document.getElementById('esp32Url').value.trim();
+      if (!url) return;
+      esp32Socket = new WebSocket(url);
+      esp32Socket.onopen = () => alert('已成功連接 ESP32 底盤！');
+      esp32Socket.onerror = () => alert('ESP32 連線失敗，請確認同一區網 IP');
+    }
+
+    function switchMode(mode) {
+      currentMode = mode;
+      document.getElementById('robotView').classList.toggle('hidden', mode !== 'robot');
+      document.getElementById('controllerView').classList.toggle('hidden', mode !== 'controller');
+      document.getElementById('controllerView').classList.toggle('flex', mode === 'controller');
+    }
+
+    function copyPeerId() {
+      const id = document.getElementById('myPeerId').textContent;
+      navigator.clipboard.writeText(id);
+      alert('已複製機器人 ID：' + id);
+    }
+
+    function toggleFullScreen() {
+      const el = document.getElementById('faceStage');
+      if (!document.fullscreenElement) el.requestFullscreen().catch(() => {});
+      else document.exitFullscreen();
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (currentMode !== 'controller' || document.activeElement.tagName === 'INPUT') return;
+      const keyMap = { w: 'FORWARD', s: 'BACKWARD', a: 'LEFT', d: 'RIGHT', ' ': 'STOP' };
+      if (keyMap[e.key.toLowerCase()]) sendMove(keyMap[e.key.toLowerCase()]);
+    });
+    window.addEventListener('keyup', (e) => {
+      if (currentMode !== 'controller' || document.activeElement.tagName === 'INPUT') return;
+      if (['w', 'a', 's', 'd'].includes(e.key.toLowerCase())) sendMove('STOP');
+    });
+
+    // 同時啟動相機與 PeerJS，互不阻塞
+    initCamera();
+    initPeerOnly();
+  </script>
+</body>
+</html>
