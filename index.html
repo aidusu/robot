@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Astro-Lite 移動螢幕原型 v2.1</title>
+  <title>Astro-Lite 雙向互動移動螢幕 v3.0</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <style>
@@ -29,45 +29,48 @@
 </head>
 <body class="bg-sky-50 text-slate-800 min-h-screen flex flex-col select-none">
 
-  <header class="bg-white/90 backdrop-blur border-b border-sky-100 px-4 py-3 flex flex-wrap items-center justify-between gap-2 shadow-sm">
+  <!-- 頂部狀態與模式切換列 -->
+  <header class="bg-white/90 backdrop-blur border-b border-sky-100 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-sm">
     <div class="flex items-center gap-2">
       <span class="inline-block w-3 h-3 rounded-full bg-amber-400" id="statusDot"></span>
-      <h1 class="font-bold text-lg text-sky-900">Astro-Lite 移動螢幕</h1>
+      <h1 class="font-bold text-base sm:text-lg text-sky-900">Astro-Lite 移動螢幕</h1>
     </div>
     <div class="flex gap-2">
       <button onclick="switchMode('robot')" id="btnRobotMode"
-        class="px-3 py-1.5 rounded-lg text-sm font-semibold bg-sky-600 text-white shadow-sm transition">
+        class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-sky-600 text-white shadow-sm transition">
         🤖 機器人螢幕端 (手機)
       </button>
       <button onclick="switchMode('controller')" id="btnCtrlMode"
-        class="px-3 py-1.5 rounded-lg text-sm font-semibold bg-emerald-100 text-emerald-800 hover:bg-emerald-200 transition">
+        class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-emerald-100 text-emerald-800 hover:bg-emerald-200 transition">
         🎮 遠端控制台 (電腦/副機)
       </button>
     </div>
   </header>
 
-  <!-- 模式一：機器人螢幕端 -->
-  <main id="robotView" class="flex-1 flex flex-col items-center justify-between p-4 relative overflow-hidden">
-    <div class="w-full max-w-xl bg-white rounded-2xl p-3 shadow-sm border border-sky-100 flex flex-wrap items-center justify-between gap-2 z-10">
-      <div class="text-sm flex items-center gap-1.5 flex-wrap">
+  <!-- ==================== 模式一：機器人螢幕端 (Android 手機) ==================== -->
+  <main id="robotView" class="flex-1 flex flex-col items-center justify-between p-3 sm:p-4 relative overflow-hidden gap-3">
+    <!-- 頂部配對條 -->
+    <div class="w-full max-w-2xl bg-white rounded-2xl p-2.5 shadow-sm border border-sky-100 flex flex-wrap items-center justify-between gap-2 z-10">
+      <div class="text-xs sm:text-sm flex items-center gap-1.5 flex-wrap">
         <span class="text-slate-500">本機配對 ID：</span>
         <code id="myPeerId" class="font-mono font-bold text-sky-700 bg-sky-50 px-2 py-0.5 rounded">連線伺服器中...</code>
       </div>
-      <div class="flex items-center gap-2">
-        <button onclick="initPeerOnly()" class="text-xs bg-amber-100 hover:bg-amber-200 text-amber-900 px-2.5 py-1 rounded-md font-medium">
-          重新取得 ID
-        </button>
-        <button onclick="copyPeerId()" class="text-xs bg-sky-100 hover:bg-sky-200 text-sky-800 px-2.5 py-1 rounded-md font-medium">
-          複製 ID
-        </button>
-        <button onclick="toggleFullScreen()" class="text-xs bg-emerald-100 hover:bg-emerald-200 text-emerald-800 px-2.5 py-1 rounded-md font-medium">
-          全螢幕
-        </button>
+      <div class="flex items-center gap-1.5">
+        <button onclick="initPeerOnly()" class="text-xs bg-amber-100 hover:bg-amber-200 text-amber-900 px-2 py-1 rounded-md font-medium">重連</button>
+        <button onclick="copyPeerId()" class="text-xs bg-sky-100 hover:bg-sky-200 text-sky-800 px-2 py-1 rounded-md font-medium">複製 ID</button>
+        <button onclick="toggleFullScreen()" class="text-xs bg-emerald-100 hover:bg-emerald-200 text-emerald-800 px-2 py-1 rounded-md font-medium">全螢幕</button>
       </div>
     </div>
 
-    <!-- 動態雙眼區 -->
-    <div id="faceStage" class="flex-1 w-full max-w-2xl my-4 rounded-3xl bg-gradient-to-b from-sky-100 via-white to-emerald-50 border-2 border-sky-200 shadow-inner flex flex-col items-center justify-center relative">
+    <!-- 中央動態雙眼 + 可按掉的公告卡片區 -->
+    <div id="faceStage" class="flex-1 w-full max-w-2xl rounded-3xl bg-gradient-to-b from-sky-100 via-white to-emerald-50 border-2 border-sky-200 shadow-inner flex flex-col items-center justify-center relative p-4 overflow-hidden">
+      
+      <!-- 常駐狀態標語橫幅（可由控制台更新） -->
+      <div id="bannerBar" class="hidden absolute top-3 left-3 right-3 bg-sky-600/90 text-white text-center py-2 px-4 rounded-xl shadow text-sm sm:text-base font-semibold tracking-wide">
+        <span id="bannerText"></span>
+      </div>
+
+      <!-- 動態雙眼 -->
       <div class="flex items-center justify-center gap-12 sm:gap-20 transition-transform duration-200" id="eyesContainer">
         <div id="leftEye" class="w-24 h-24 sm:w-32 sm:h-32 rounded-full bg-sky-500 eye-idle transition-all duration-300 flex items-center justify-center">
           <div class="w-8 h-8 rounded-full bg-white/80 -translate-x-2 -translate-y-2"></div>
@@ -77,91 +80,157 @@
         </div>
       </div>
 
-      <div class="mt-8 text-center px-4">
-        <p id="robotEmotionLabel" class="text-sky-800 font-semibold text-base tracking-wide">狀態：待機巡邏中 (Idle)</p>
-        <p id="robotCommandEcho" class="text-emerald-700 text-sm mt-1 min-h-[20px]"></p>
+      <!-- 狀態字幕 -->
+      <div class="mt-6 text-center px-4">
+        <p id="robotEmotionLabel" class="text-sky-800 font-semibold text-sm sm:text-base tracking-wide">狀態：待機巡邏中 (Idle)</p>
+        <p id="robotCommandEcho" class="text-emerald-700 text-xs sm:text-sm mt-1 min-h-[20px]"></p>
       </div>
 
+      <!-- 彈出式「遠端留言卡片」（現場人員可點擊確認並回報給控制台） -->
+      <div id="noticeCard" class="hidden absolute inset-x-4 sm:inset-x-12 top-1/2 -translate-y-1/2 bg-white/95 backdrop-blur-md border-2 border-sky-400 rounded-2xl p-5 shadow-2xl z-20 text-center">
+        <span class="inline-block text-xs font-bold uppercase tracking-wider bg-sky-100 text-sky-800 px-2.5 py-0.5 rounded-full mb-2">📩 來自遠端控制台的訊息</span>
+        <p id="noticeText" class="text-xl sm:text-2xl font-bold text-slate-800 my-3 leading-relaxed break-words"></p>
+        <button onclick="dismissNotice()"
+          class="w-full sm:w-auto mt-2 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold px-8 py-3 rounded-xl text-base shadow transition">
+          ✅ 我知道了（關閉並通知對方）
+        </button>
+      </div>
+
+      <!-- 本地前鏡頭預覽小視窗 -->
       <video id="localVideo" autoplay muted playsinline
-        class="w-28 h-20 object-cover rounded-xl border-2 border-white shadow-md absolute bottom-3 right-3 bg-slate-200"></video>
+        class="w-24 h-16 sm:w-28 sm:h-20 object-cover rounded-xl border-2 border-white shadow-md absolute bottom-3 right-3 bg-slate-200"></video>
     </div>
 
-    <div class="w-full max-w-xl bg-white rounded-2xl p-3 shadow-sm border border-sky-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
-      <div class="flex items-center gap-1.5">
-        <span>本地表情預覽：</span>
-        <button onclick="setEmotion('idle')" class="px-2 py-1 rounded bg-sky-100 text-sky-800">待機</button>
-        <button onclick="setEmotion('listening')" class="px-2 py-1 rounded bg-emerald-100 text-emerald-800">傾聽</button>
-        <button onclick="setEmotion('alert')" class="px-2 py-1 rounded bg-amber-100 text-amber-800">警戒</button>
+    <!-- 底部：現場人員「一鍵快捷回覆」＋「文字輸入傳給控制台」 -->
+    <div class="w-full max-w-2xl bg-white rounded-2xl p-3 shadow-sm border border-sky-100 flex flex-col gap-2.5 z-10">
+      <div class="grid grid-cols-3 gap-2">
+        <button onclick="sendQuickReply('✅ 收到 / 沒問題')"
+          class="py-2 px-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 active:bg-emerald-200 border border-emerald-200 text-emerald-900 font-bold text-xs sm:text-sm transition">
+          ✅ 收到 / OK
+        </button>
+        <button onclick="sendQuickReply('📞 請打電話給我')"
+          class="py-2 px-2 rounded-xl bg-sky-50 hover:bg-sky-100 active:bg-sky-200 border border-sky-200 text-sky-900 font-bold text-xs sm:text-sm transition">
+          📞 請回電給我
+        </button>
+        <button onclick="sendQuickReply('🆘 需要協助 / 過來一下')"
+          class="py-2 px-2 rounded-xl bg-rose-50 hover:bg-rose-100 active:bg-rose-200 border border-rose-200 text-rose-900 font-bold text-xs sm:text-sm transition">
+          🆘 需要協助
+        </button>
       </div>
-      <div class="flex items-center gap-1">
-        <span>ESP32 WS：</span>
-        <input id="esp32Url" type="text" placeholder="ws://192.168.4.1:81"
-          class="border border-slate-200 rounded px-2 py-1 w-36 text-xs" />
-        <button onclick="connectEsp32()" class="px-2 py-1 rounded bg-slate-700 text-white">連接</button>
+
+      <div class="flex gap-2">
+        <input id="robotReplyInput" type="text" placeholder="輸入訊息傳送給遠端控制台..."
+          onkeydown="if(event.key==='Enter') sendRobotTextReply()"
+          class="flex-1 border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-sky-500" />
+        <button onclick="sendRobotTextReply()"
+          class="bg-sky-600 hover:bg-sky-700 active:scale-95 text-white font-semibold px-4 py-2 rounded-xl text-sm transition">
+          傳送
+        </button>
       </div>
     </div>
   </main>
 
-  <!-- 模式二：遠端控制台 -->
-  <main id="controllerView" class="hidden flex-1 flex-col items-center p-4 gap-4 max-w-4xl mx-auto w-full">
-    <div class="w-full bg-white rounded-2xl p-4 shadow-sm border border-emerald-100 flex flex-wrap items-center gap-2">
+  <!-- ==================== 模式二：遠端控制台 (電腦/副機) ==================== -->
+  <main id="controllerView" class="hidden flex-1 flex-col items-center p-3 sm:p-4 gap-4 max-w-5xl mx-auto w-full">
+    <!-- 配對連線框 -->
+    <div class="w-full bg-white rounded-2xl p-3.5 shadow-sm border border-emerald-100 flex flex-wrap items-center gap-2">
       <label class="text-sm font-semibold text-slate-700">輸入機器人手機 ID：</label>
       <input id="targetPeerId" type="text" placeholder="貼上機器人端顯示的 ID"
-        class="flex-1 min-w-[200px] border border-slate-300 rounded-lg px-3 py-1.5 text-sm font-mono focus:outline-none focus:border-sky-500" />
+        class="flex-1 min-w-[180px] border border-slate-300 rounded-lg px-3 py-1.5 text-sm font-mono focus:outline-none focus:border-sky-500" />
       <button onclick="connectToRobot()"
         class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-4 py-1.5 rounded-lg text-sm shadow-sm transition">
         建立 WebRTC 連線
       </button>
     </div>
 
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 w-full flex-1">
-      <div class="md:col-span-2 bg-white rounded-2xl p-3 shadow-sm border border-sky-100 flex flex-col">
-        <div class="flex justify-between items-center mb-2">
-          <span class="text-sm font-bold text-sky-900">📹 機器人第一人稱即時畫面</span>
-          <span id="connState" class="text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">尚未連線</span>
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 w-full flex-1">
+      <!-- 左側 2 欄：即時畫面 + 雙向互動紀錄區 -->
+      <div class="lg:col-span-2 flex flex-col gap-4">
+        <div class="bg-white rounded-2xl p-3 shadow-sm border border-sky-100 flex flex-col">
+          <div class="flex justify-between items-center mb-2">
+            <span class="text-sm font-bold text-sky-900">📹 機器人第一人稱即時畫面</span>
+            <span id="connState" class="text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">尚未連線</span>
+          </div>
+          <div class="relative min-h-[240px] sm:min-h-[300px] bg-slate-100 rounded-xl overflow-hidden flex items-center justify-center">
+            <video id="remoteVideo" autoplay muted playsinline class="w-full h-full object-cover"></video>
+            <span id="videoPlaceholder" class="text-slate-400 text-sm absolute">連線後將顯示手機鏡頭畫面</span>
+          </div>
         </div>
-        <div class="relative flex-1 min-h-[260px] bg-slate-100 rounded-xl overflow-hidden flex items-center justify-center">
-          <video id="remoteVideo" autoplay muted playsinline class="w-full h-full object-cover"></video>
-          <span id="videoPlaceholder" class="text-slate-400 text-sm absolute">連線後將顯示手機鏡頭畫面</span>
+
+        <!-- 來自手機端的互動回饋紀錄 -->
+        <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-sky-100 flex-1 flex flex-col">
+          <div class="flex justify-between items-center mb-2">
+            <span class="text-sm font-bold text-slate-800">💬 手機端即時回饋與訊息紀錄</span>
+            <button onclick="document.getElementById('chatLog').innerHTML=''" class="text-xs text-slate-400 hover:text-slate-600">清除紀錄</button>
+          </div>
+          <div id="chatLog" class="h-36 overflow-y-auto bg-slate-50 rounded-xl p-3 space-y-2 text-xs sm:text-sm border border-slate-100">
+            <p class="text-slate-400 text-center py-4">連線後，現場人員按下的確認鈕、快捷回覆或輸入的文字會即時顯示於此</p>
+          </div>
         </div>
       </div>
 
+      <!-- 右側 1 欄：方向控制 + 傳送螢幕卡片 + 狀態標語 + 語音廣播 -->
       <div class="bg-white rounded-2xl p-4 shadow-sm border border-sky-100 flex flex-col justify-between gap-4">
+        <!-- 方向控制盤 -->
         <div>
-          <p class="text-sm font-bold text-slate-700 mb-3 text-center">🕹️ 底盤移動控制 (支援鍵盤 WASD)</p>
-          <div class="grid grid-cols-3 gap-2 max-w-[210px] mx-auto">
+          <p class="text-xs font-bold text-slate-700 mb-2 text-center">🕹️ 底盤移動控制 (支援鍵盤 WASD)</p>
+          <div class="grid grid-cols-3 gap-1.5 max-w-[190px] mx-auto">
             <div></div>
             <button onmousedown="sendMove('FORWARD')" onmouseup="sendMove('STOP')" ontouchstart="sendMove('FORWARD')" ontouchend="sendMove('STOP')"
-              class="h-14 rounded-xl bg-sky-500 active:bg-sky-700 text-white font-bold text-lg shadow">▲</button>
+              class="h-12 rounded-xl bg-sky-500 active:bg-sky-700 text-white font-bold shadow">▲</button>
             <div></div>
             <button onmousedown="sendMove('LEFT')" onmouseup="sendMove('STOP')" ontouchstart="sendMove('LEFT')" ontouchend="sendMove('STOP')"
-              class="h-14 rounded-xl bg-sky-500 active:bg-sky-700 text-white font-bold text-lg shadow">◀</button>
+              class="h-12 rounded-xl bg-sky-500 active:bg-sky-700 text-white font-bold shadow">◀</button>
             <button onclick="sendMove('STOP')"
-              class="h-14 rounded-xl bg-rose-500 active:bg-rose-700 text-white font-bold text-xs shadow">STOP</button>
+              class="h-12 rounded-xl bg-rose-500 active:bg-rose-700 text-white font-bold text-xs shadow">STOP</button>
             <button onmousedown="sendMove('RIGHT')" onmouseup="sendMove('STOP')" ontouchstart="sendMove('RIGHT')" ontouchend="sendMove('STOP')"
-              class="h-14 rounded-xl bg-sky-500 active:bg-sky-700 text-white font-bold text-lg shadow">▶</button>
+              class="h-12 rounded-xl bg-sky-500 active:bg-sky-700 text-white font-bold shadow">▶</button>
             <div></div>
             <button onmousedown="sendMove('BACKWARD')" onmouseup="sendMove('STOP')" ontouchstart="sendMove('BACKWARD')" ontouchend="sendMove('STOP')"
-              class="h-14 rounded-xl bg-sky-500 active:bg-sky-700 text-white font-bold text-lg shadow">▼</button>
+              class="h-12 rounded-xl bg-sky-500 active:bg-sky-700 text-white font-bold shadow">▼</button>
             <div></div>
           </div>
         </div>
 
-        <div>
-          <p class="text-xs font-bold text-slate-600 mb-2">😊 切換螢幕表情狀態</p>
-          <div class="grid grid-cols-3 gap-1.5 text-xs">
-            <button onclick="sendCommand({type:'EMOTION', value:'idle'})" class="py-2 rounded-lg bg-sky-100 hover:bg-sky-200 text-sky-900 font-semibold">待機</button>
-            <button onclick="sendCommand({type:'EMOTION', value:'listening'})" class="py-2 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-900 font-semibold">傾聽</button>
-            <button onclick="sendCommand({type:'EMOTION', value:'alert'})" class="py-2 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 font-semibold">警戒</button>
+        <!-- 傳送彈出式「可按掉通知卡片」到手機螢幕 -->
+        <div class="border-t border-slate-100 pt-3">
+          <p class="text-xs font-bold text-sky-900 mb-1.5">📩 推送彈窗卡片到手機（需對方按確認）</p>
+          <div class="flex gap-1.5">
+            <input id="noticeInput" type="text" placeholder="例如：記得吃藥、快遞到了..."
+              onkeydown="if(event.key==='Enter') sendNoticeCard()"
+              class="flex-1 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs" />
+            <button onclick="sendNoticeCard()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold">推送</button>
           </div>
         </div>
 
-        <div>
-          <p class="text-xs font-bold text-slate-600 mb-1.5">🔊 遠端發聲廣播</p>
+        <!-- 設定手機頂部常駐標語 -->
+        <div class="border-t border-slate-100 pt-3">
+          <p class="text-xs font-bold text-slate-700 mb-1.5">📌 更新手機頂部常駐標語</p>
           <div class="flex gap-1.5">
-            <input id="ttsInput" type="text" placeholder="輸入要讓機器人說的話..."
+            <input id="bannerInput" type="text" placeholder="留空按設定可清除標語"
               class="flex-1 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs" />
-            <button onclick="sendSpeak()" class="bg-sky-600 text-white px-3 py-1.5 rounded-lg text-xs font-semibold">發送</button>
+            <button onclick="sendBanner()" class="bg-slate-700 hover:bg-slate-800 text-white px-3 py-1.5 rounded-lg text-xs font-semibold">設定</button>
+          </div>
+        </div>
+
+        <!-- 切換螢幕表情 -->
+        <div class="border-t border-slate-100 pt-3">
+          <p class="text-xs font-bold text-slate-700 mb-1.5">😊 切換螢幕表情狀態</p>
+          <div class="grid grid-cols-3 gap-1.5 text-xs">
+            <button onclick="sendCommand({type:'EMOTION', value:'idle'})" class="py-1.5 rounded-lg bg-sky-100 text-sky-900 font-semibold">待機</button>
+            <button onclick="sendCommand({type:'EMOTION', value:'listening'})" class="py-1.5 rounded-lg bg-emerald-100 text-emerald-900 font-semibold">傾聽</button>
+            <button onclick="sendCommand({type:'EMOTION', value:'alert'})" class="py-1.5 rounded-lg bg-amber-100 text-amber-900 font-semibold">警戒</button>
+          </div>
+        </div>
+
+        <!-- 遠端語音廣播 (TTS) -->
+        <div class="border-t border-slate-100 pt-3">
+          <p class="text-xs font-bold text-slate-700 mb-1.5">🔊 遠端語音朗讀 (TTS)</p>
+          <div class="flex gap-1.5">
+            <input id="ttsInput" type="text" placeholder="讓手機直接唸出這句話..."
+              onkeydown="if(event.key==='Enter') sendSpeak()"
+              class="flex-1 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs" />
+            <button onclick="sendSpeak()" class="bg-sky-600 text-white px-3 py-1.5 rounded-lg text-xs font-semibold">朗讀</button>
           </div>
         </div>
       </div>
@@ -172,15 +241,11 @@
     let peer = null;
     let dataConn = null;
     let localStream = null;
-    let esp32Socket = null;
     let currentMode = 'robot';
+    let lastNoticeText = '';
 
-    // 獨立初始化相機（不阻塞 PeerJS 配對連線）
     async function initCamera() {
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        document.getElementById('robotCommandEcho').textContent = '⚠️ 目前環境不支援相機（請確認使用 HTTPS 網址）';
-        return;
-      }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
       try {
         localStream = await navigator.mediaDevices.getUserMedia({
           video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
@@ -192,22 +257,13 @@
       }
     }
 
-    // 獨立初始化 PeerJS（含錯誤回報與自動重試）
     function initPeerOnly() {
       const idEl = document.getElementById('myPeerId');
       const dotEl = document.getElementById('statusDot');
       idEl.textContent = '連線伺服器中...';
       dotEl.className = 'inline-block w-3 h-3 rounded-full bg-amber-400';
 
-      if (typeof Peer === 'undefined') {
-        idEl.textContent = '錯誤：PeerJS 腳本載入失敗（請檢查網路或廣告阻擋器）';
-        dotEl.className = 'inline-block w-3 h-3 rounded-full bg-rose-500';
-        return;
-      }
-
-      if (peer) {
-        try { peer.destroy(); } catch (e) {}
-      }
+      if (peer) { try { peer.destroy(); } catch (e) {} }
 
       const shortId = 'astro-' + Math.random().toString(36).substring(2, 6);
       peer = new Peer(shortId, {
@@ -226,18 +282,20 @@
       });
 
       peer.on('error', (err) => {
-        idEl.textContent = '連線異常 (' + err.type + ')，請點右側重新取得';
+        idEl.textContent = '連線異常 (' + err.type + ')，請點重連';
         dotEl.className = 'inline-block w-3 h-3 rounded-full bg-rose-500';
       });
 
+      // 機器人端接收連線
       peer.on('connection', (conn) => {
         dataConn = conn;
-        conn.on('data', (payload) => handleIncomingCommand(payload));
+        setupDataChannelListeners(conn);
         if (localStream) {
           peer.call(conn.peer, localStream);
         }
       });
 
+      // 控制台端接收視訊串流
       peer.on('call', (call) => {
         call.answer();
         call.on('stream', (remoteStream) => {
@@ -250,16 +308,25 @@
       });
     }
 
-    function handleIncomingCommand(payload) {
+    // 雙向資料通道監聽（機器人端與控制台端共用）
+    function setupDataChannelListeners(conn) {
+      conn.on('data', (payload) => {
+        if (currentMode === 'robot') {
+          handleRobotIncoming(payload);
+        } else {
+          handleControllerIncoming(payload);
+        }
+      });
+    }
+
+    // ========== 機器人端：處理來自控制台的指令 ==========
+    function handleRobotIncoming(payload) {
       const echo = document.getElementById('robotCommandEcho');
       if (payload.type === 'EMOTION') {
         setEmotion(payload.value);
       } else if (payload.type === 'MOVE') {
         echo.textContent = `執行移動指令：${payload.value}`;
         shiftEyesByDirection(payload.value);
-        if (esp32Socket && esp32Socket.readyState === WebSocket.OPEN) {
-          esp32Socket.send(payload.value);
-        }
       } else if (payload.type === 'SPEAK') {
         echo.textContent = `「${payload.value}」`;
         setEmotion('listening');
@@ -267,41 +334,66 @@
         utter.lang = 'zh-TW';
         utter.onend = () => setEmotion('idle');
         speechSynthesis.speak(utter);
+      } else if (payload.type === 'NOTICE') {
+        // 顯示可按掉的彈窗公告
+        lastNoticeText = payload.value;
+        document.getElementById('noticeText').textContent = payload.value;
+        document.getElementById('noticeCard').classList.remove('hidden');
+        setEmotion('alert');
+      } else if (payload.type === 'BANNER') {
+        const bar = document.getElementById('bannerBar');
+        if (payload.value) {
+          document.getElementById('bannerText').textContent = payload.value;
+          bar.classList.remove('hidden');
+        } else {
+          bar.classList.add('hidden');
+        }
       }
     }
 
-    function setEmotion(state) {
-      const left = document.getElementById('leftEye');
-      const right = document.getElementById('rightEye');
-      const label = document.getElementById('robotEmotionLabel');
-
-      [left, right].forEach(el => {
-        el.className = 'w-24 h-24 sm:w-32 sm:h-32 rounded-full bg-sky-500 transition-all duration-300 flex items-center justify-center';
-        if (state === 'idle') el.classList.add('eye-idle');
-        if (state === 'listening') el.classList.add('eye-listening', 'bg-emerald-500');
-        if (state === 'alert') el.classList.add('eye-alert');
-      });
-
-      const mapText = {
-        idle: '狀態：待機巡邏中 (Idle)',
-        listening: '狀態：語音互動 / 傾聽中 (Listening)',
-        alert: '狀態：環境警戒偵測 (Alert)'
-      };
-      label.textContent = mapText[state] || '';
+    // 機器人端：按掉公告並回報給控制台
+    function dismissNotice() {
+      document.getElementById('noticeCard').classList.add('hidden');
+      setEmotion('idle');
+      sendCommand({ type: 'NOTICE_ACK', value: lastNoticeText });
+      document.getElementById('robotCommandEcho').textContent = '已確認訊息並通知控制台';
     }
 
-    function shiftEyesByDirection(dir) {
-      const box = document.getElementById('eyesContainer');
-      const offsets = {
-        FORWARD: 'translate(0px, -14px)',
-        BACKWARD: 'translate(0px, 14px)',
-        LEFT: 'translate(-24px, 0px)',
-        RIGHT: 'translate(24px, 0px)',
-        STOP: 'translate(0px, 0px)'
-      };
-      box.style.transform = offsets[dir] || 'translate(0px, 0px)';
+    // 機器人端：傳送快捷回覆或輸入文字給控制台
+    function sendQuickReply(text) {
+      sendCommand({ type: 'ROBOT_MSG', value: text });
+      document.getElementById('robotCommandEcho').textContent = `已發送：${text}`;
     }
 
+    function sendRobotTextReply() {
+      const input = document.getElementById('robotReplyInput');
+      const text = input.value.trim();
+      if (!text) return;
+      sendCommand({ type: 'ROBOT_MSG', value: text });
+      document.getElementById('robotCommandEcho').textContent = `已發送：${text}`;
+      input.value = '';
+    }
+
+    // ========== 控制台端：處理來自手機的回報 ==========
+    function handleControllerIncoming(payload) {
+      if (payload.type === 'NOTICE_ACK') {
+        appendChatLog('系統回報', `✅ 手機端已點擊確認並關閉公告：「${payload.value}」`, 'bg-emerald-50 border-emerald-200 text-emerald-900');
+      } else if (payload.type === 'ROBOT_MSG') {
+        appendChatLog('📱 手機端傳來訊息', payload.value, 'bg-sky-50 border-sky-200 text-sky-950 font-semibold');
+      }
+    }
+
+    function appendChatLog(sender, text, styleClass) {
+      const log = document.getElementById('chatLog');
+      if (log.querySelector('p.text-center')) log.innerHTML = '';
+      const time = new Date().toLocaleTimeString('zh-TW', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      const item = document.createElement('div');
+      item.className = `p-2.5 rounded-lg border ${styleClass}`;
+      item.innerHTML = `<div class="flex justify-between text-[11px] opacity-70 mb-0.5"><span>${sender}</span><span>${time}</span></div><div>${text}</div>`;
+      log.prepend(item);
+    }
+
+    // 控制台連線與發送指令
     function connectToRobot() {
       const targetId = document.getElementById('targetPeerId').value.trim();
       if (!targetId) return alert('請先輸入機器人手機上的配對 ID');
@@ -309,30 +401,62 @@
       document.getElementById('connState').textContent = '連線中...';
       dataConn = peer.connect(targetId);
       dataConn.on('open', () => {
-        document.getElementById('connState').textContent = '已連線 (等待影像推流)';
+        document.getElementById('connState').textContent = '已連線 (雙向通道就緒)';
         document.getElementById('connState').className = 'text-xs px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold';
+        setupDataChannelListeners(dataConn);
       });
     }
 
     function sendCommand(obj) {
-      if (dataConn && dataConn.open) dataConn.send(obj);
+      if (dataConn && dataConn.open) {
+        dataConn.send(obj);
+      } else {
+        alert('尚未建立連線，請確認雙方已配對成功');
+      }
     }
 
-    function sendMove(dir) { sendCommand({ type: 'MOVE', value: dir }); }
+    function sendMove(dir) { if (dataConn && dataConn.open) dataConn.send({ type: 'MOVE', value: dir }); }
 
-    function sendSpeak() {
-      const input = document.getElementById('ttsInput');
-      if (!input.value.trim()) return;
-      sendCommand({ type: 'SPEAK', value: input.value.trim() });
+    function sendNoticeCard() {
+      const input = document.getElementById('noticeInput');
+      const val = input.value.trim();
+      if (!val) return;
+      sendCommand({ type: 'NOTICE', value: val });
+      appendChatLog('🎮 控制台推送公告', `等待對方點擊確認：「${val}」`, 'bg-amber-50 border-amber-200 text-amber-900');
       input.value = '';
     }
 
-    function connectEsp32() {
-      const url = document.getElementById('esp32Url').value.trim();
-      if (!url) return;
-      esp32Socket = new WebSocket(url);
-      esp32Socket.onopen = () => alert('已成功連接 ESP32 底盤！');
-      esp32Socket.onerror = () => alert('ESP32 連線失敗，請確認同一區網 IP');
+    function sendBanner() {
+      const val = document.getElementById('bannerInput').value.trim();
+      sendCommand({ type: 'BANNER', value: val });
+    }
+
+    function sendSpeak() {
+      const input = document.getElementById('ttsInput');
+      const val = input.value.trim();
+      if (!val) return;
+      sendCommand({ type: 'SPEAK', value: val });
+      input.value = '';
+    }
+
+    function setEmotion(state) {
+      const left = document.getElementById('leftEye');
+      const right = document.getElementById('rightEye');
+      const label = document.getElementById('robotEmotionLabel');
+      [left, right].forEach(el => {
+        el.className = 'w-24 h-24 sm:w-32 sm:h-32 rounded-full bg-sky-500 transition-all duration-300 flex items-center justify-center';
+        if (state === 'idle') el.classList.add('eye-idle');
+        if (state === 'listening') el.classList.add('eye-listening', 'bg-emerald-500');
+        if (state === 'alert') el.classList.add('eye-alert');
+      });
+      const mapText = { idle: '狀態：待機巡邏中 (Idle)', listening: '狀態：語音互動 / 傾聽中 (Listening)', alert: '狀態：環境警戒偵測 (Alert)' };
+      label.textContent = mapText[state] || '';
+    }
+
+    function shiftEyesByDirection(dir) {
+      const box = document.getElementById('eyesContainer');
+      const offsets = { FORWARD: 'translate(0px, -14px)', BACKWARD: 'translate(0px, 14px)', LEFT: 'translate(-24px, 0px)', RIGHT: 'translate(24px, 0px)', STOP: 'translate(0px, 0px)' };
+      box.style.transform = offsets[dir] || 'translate(0px, 0px)';
     }
 
     function switchMode(mode) {
@@ -364,7 +488,6 @@
       if (['w', 'a', 's', 'd'].includes(e.key.toLowerCase())) sendMove('STOP');
     });
 
-    // 同時啟動相機與 PeerJS，互不阻塞
     initCamera();
     initPeerOnly();
   </script>
